@@ -1,12 +1,15 @@
 // Package engine wraps Oathkeeper v25.4.0's own matcher and template engine.
 // Every verdict (compile, match, overlap) comes from rule.Rule.IsMatching and
 // every rendered value from x.NewTemplate; nothing here re-implements them.
+// The one exception is GatewayURL: the path normalisation newer Oathkeeper
+// builds apply inside IsMatching, which v25 does not have.
 package engine
 
 import (
 	"encoding/json"
 	"fmt"
 	"net/url"
+	"path"
 	"strings"
 
 	"github.com/ory/oathkeeper/driver/configuration"
@@ -127,6 +130,7 @@ type MatchResult struct {
 // Match runs one request against a rule set exactly as
 // RepositoryMemory.Match does: every rule is tested, no precedence.
 func Match(method string, u *url.URL, rules []*rule.Rule, strategy configuration.MatchingStrategy) MatchResult {
+	u = GatewayURL(u)
 	res := MatchResult{Matched: []string{}}
 	var hit *rule.Rule
 	for _, r := range rules {
@@ -167,4 +171,22 @@ func ParseRequestURL(raw string) (*url.URL, error) {
 		return nil, fmt.Errorf("url %q must be absolute (scheme://host/path)", raw)
 	}
 	return u, nil
+}
+
+// GatewayURL returns a copy of u with the path the gateway matches against.
+// Oathkeeper v26 (CVE-2026-33494) runs path.Clean on the request path inside
+// rule.IsMatching, before matching and before capture groups are extracted;
+// ory/oathkeeper#1269, which the gateway build carries, then puts a trailing
+// slash back. The v25 matcher embedded here matches the raw path, so without
+// this /a/../b, //b or /b/. would preview differently than the gateway serves.
+func GatewayURL(u *url.URL) *url.URL {
+	c := *u
+	if c.Path != "" {
+		hasSlash := strings.HasSuffix(c.Path, "/")
+		c.Path = path.Clean(c.Path)
+		if c.Path != "/" && hasSlash {
+			c.Path += "/"
+		}
+	}
+	return &c
 }

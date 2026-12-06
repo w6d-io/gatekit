@@ -96,6 +96,43 @@ func TestMatchErrorVerdict(t *testing.T) {
 	}
 }
 
+// The gateway (Oathkeeper v26 + ory/oathkeeper#1269) cleans the path before
+// matching and keeps a trailing slash; Match must preview the same verdict.
+func TestMatchCleansPathLikeGateway(t *testing.T) {
+	rs := rules(t, `[
+	 {"id":"admin","match":{"url":"https://app.example.com/admin/<.*>","methods":["GET"]}},
+	 {"id":"cab-dir","match":{"url":"https://app.example.com/cab/","methods":["GET"]}},
+	 {"id":"cab","match":{"url":"https://app.example.com/cab","methods":["GET"]}},
+	 {"id":"pub","match":{"url":"https://app.example.com/pub/<.*>","methods":["GET"]}}
+	]`)
+	cases := []struct{ url, want string }{
+		{"https://app.example.com/pub/../admin/x", "admin"},
+		{"https://app.example.com//admin/x", "admin"},
+		{"https://app.example.com/admin/./x", "admin"},
+		{"https://app.example.com/cab/", "cab-dir"}, // trailing slash kept (#1269)
+		{"https://app.example.com/cab", "cab"},
+		{"https://app.example.com/cab//", "cab-dir"},
+		{"https://app.example.com/pub/a/", "pub"},
+	}
+	for _, c := range cases {
+		u, err := ParseRequestURL(c.url)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := Match("GET", u, rs, configuration.Regexp)
+		if got.Verdict != VerdictOne || got.Matched[0] != c.want {
+			t.Errorf("%s: got %s %v, want %s", c.url, got.Verdict, got.Matched, c.want)
+		}
+		if u.String() != c.url {
+			t.Errorf("Match changed the caller's URL to %s", u)
+		}
+	}
+	u, _ := ParseRequestURL("https://app.example.com/")
+	if got := GatewayURL(u).Path; got != "/" {
+		t.Errorf("root path = %q", got)
+	}
+}
+
 func overlaps(t *testing.T, js string, probes []ProbeRequest) OverlapResult {
 	t.Helper()
 	res, err := FindOverlaps(context.Background(), rules(t, js), probes, nil, configuration.Regexp)
