@@ -100,6 +100,8 @@ func FindOverlaps(ctx context.Context, rules []*rule.Rule, probes []ProbeRequest
 		if !ok {
 			continue
 		}
+		// a probe stands for a request: match the path the gateway would see
+		u = GatewayURL(u)
 		candidates := append(append([]*rule.Rule{}, byHost[u.Host]...), anyHost...)
 		var hits []*rule.Rule
 		for _, r := range candidates {
