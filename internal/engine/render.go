@@ -104,6 +104,9 @@ func (s Sample) Session() (*authn.AuthenticationSession, error) {
 	if err != nil {
 		return nil, err
 	}
+	// the gateway (v26 InitializeAuthnSession) cleans the path in place before
+	// extracting capture groups and handing the URL to templates
+	u = GatewayURL(u)
 	sess.MatchContext.URL = u
 	if mc.RegexpCaptureGroups == nil && mc.Pattern != "" {
 		strategy, err := Strategy(mc.Strategy)
