@@ -102,6 +102,32 @@ func TestSessionCaptureGroupsFromRealMatcher(t *testing.T) {
 	}
 }
 
+// The gateway (Oathkeeper v26 + ory/oathkeeper#1269) cleans the request path
+// before templates see MatchContext.URL and before capture groups are taken.
+func TestRenderSeesGatewayCleanedURL(t *testing.T) {
+	const tpl = `path={{ .MatchContext.URL.Path }} url={{ .MatchContext.URL.String }} org={{ printIndex .MatchContext.RegexpCaptureGroups 1 }}`
+	pattern := "<https?>://app.example.com/orgs/<[^/]+>/projects/<[0-9]+>"
+	want := "path=/orgs/acme/projects/42 url=https://app.example.com/orgs/acme/projects/42 org=acme"
+	for _, raw := range []string{
+		"https://app.example.com/orgs/acme/projects/42",
+		"https://app.example.com/orgs/evil/../acme/projects/42",
+		"https://app.example.com/orgs//acme/projects/42",
+		"https://app.example.com/orgs/acme/./projects/42",
+		"https://app.example.com/orgs/x%2F..%2Facme/projects/42",
+	} {
+		res, err := Render(RenderRequest{Kind: KindHeader, Template: tpl, Sample: Sample{
+			MatchContext: SampleMatchContext{URL: raw, Method: "GET", Pattern: pattern},
+		}})
+		if err != nil {
+			t.Errorf("%s: %v", raw, err)
+			continue
+		}
+		if res.Value != want {
+			t.Errorf("%s:\n got %s\nwant %s", raw, res.Value, want)
+		}
+	}
+}
+
 func TestRenderHeaderByteExactWithMutator(t *testing.T) {
 	reg, _ := registry(t)
 	m, err := reg.PipelineMutator("header")
