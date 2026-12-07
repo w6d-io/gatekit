@@ -1,4 +1,4 @@
-// Command gatekit serves Oathkeeper v25.4.0's matcher and template engine
+// Command gatekit serves the gateway's Oathkeeper matcher and template engine
 // over HTTP so callers can check rules before they reach the gateway.
 package main
 

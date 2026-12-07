@@ -1,8 +1,9 @@
-// Package engine wraps Oathkeeper v25.4.0's own matcher and template engine.
+// Package engine wraps the matcher and template engine of the Oathkeeper build
+// the gateway runs (v26.2.0 + ory/oathkeeper#1269, see go.mod).
 // Every verdict (compile, match, overlap) comes from rule.Rule.IsMatching and
 // every rendered value from x.NewTemplate; nothing here re-implements them.
-// The one exception is GatewayURL: the path normalisation newer Oathkeeper
-// builds apply inside IsMatching, which v25 does not have.
+// The one exception is GatewayURL, for /render: the gateway cleans the path in
+// its request handler, outside the library code gatekit calls.
 package engine
 
 import (
@@ -174,11 +175,11 @@ func ParseRequestURL(raw string) (*url.URL, error) {
 }
 
 // GatewayURL returns a copy of u with the path the gateway matches against.
-// Oathkeeper v26 (CVE-2026-33494) runs path.Clean on the request path inside
-// rule.IsMatching, before matching and before capture groups are extracted;
-// ory/oathkeeper#1269, which the gateway build carries, then puts a trailing
-// slash back. The v25 matcher embedded here matches the raw path, so without
-// this /a/../b, //b or /b/. would preview differently than the gateway serves.
+// Oathkeeper v26 (CVE-2026-33494) runs path.Clean on the request path, and
+// ory/oathkeeper#1269 puts a trailing slash back. rule.IsMatching does it
+// itself (in place, hence the copy), so for Match and FindOverlaps this only
+// keeps the caller's URL intact; /render needs it because the gateway cleans
+// the URL in InitializeAuthnSession before templates see it.
 func GatewayURL(u *url.URL) *url.URL {
 	c := *u
 	if c.Path != "" {
