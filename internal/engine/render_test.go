@@ -20,7 +20,7 @@ import (
 )
 
 // The reference side of these tests is Oathkeeper itself: the registered
-// header/cookie mutators and the remote_json authorizer from v25.4.0.
+// header/cookie mutators and the remote_json authorizer of the build in go.mod.
 
 func registry(t *testing.T) (*driver.RegistryMemory, *configuration.KoanfProvider) {
 	t.Helper()

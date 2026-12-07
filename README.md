@@ -1,6 +1,6 @@
 # gatekit
 
-A small HTTP JSON service that answers questions about Ory Oathkeeper access rules **with Oathkeeper's own code**, so nothing has to guess. It pins Oathkeeper **v25.4.0** (`github.com/ory/oathkeeper v0.40.10-0.20251107121811-2020997ed914`, the commit tagged `v25.4.0`; Go cannot use the tag directly because the module path has no `/v25` suffix).
+A small HTTP JSON service that answers questions about Ory Oathkeeper access rules **with Oathkeeper's own code**, so nothing has to guess. It pins the Oathkeeper build the gateway runs: **v26.2.0 + ory/oathkeeper#1269** (trailing slash kept after path cleaning), tag `v26.2.0-w6d.1` of `github.com/david972/oathkeeper`. `go.mod` replaces `github.com/ory/oathkeeper` with that commit and `github.com/ory/x` with its nested `oryx` module (Oathkeeper's own `replace github.com/ory/x => ./oryx` does not apply to modules that import it). Go cannot use the tags directly because the module path has no `/v26` suffix. When Ory releases a version with #1269, drop both replaces and require that version.
 
 - Matching goes through `rule.Rule.IsMatching` / `ExtractRegexGroups`, which use the regexp engine (`ory/ladon` `CompileRegex`, `<` `>` delimiters, `dlclark/regexp2` in RE2 mode, 250 ms timeout) or the glob engine (`gobwas/glob`).
 - Rules are decoded with `rule.Rule`'s own JSON unmarshaller, so full rule documents are accepted as they are.
